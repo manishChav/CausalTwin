@@ -1,15 +1,21 @@
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, HTTPException
 from pydantic import BaseModel, Field, field_validator
-from src.prediction import simulate_machine
-from src.causal import estimate_causal_effect
-from src.discovery import discover_causal_graph
 from typing import Literal
+
+from src.prediction import simulate_machine
+from src.causal import (
+    estimate_causal_effect,
+    estimate_all_individual_effects,
+    estimate_combined_effect
+)
+from src.discovery import discover_causal_graph
+
 
 app = FastAPI(
     title="CausalTwin API",
     description="AI-powered Predictive Maintenance and What-if Simulation",
-    version="1.0"
+    version="1.1"
 )
 
 
@@ -38,8 +44,6 @@ def predict(
         tool_wear,
         machine_type.upper()
     )
-
-
 
 
 class MachineInput(BaseModel):
@@ -83,6 +87,33 @@ def causal_effect(
         control_value=control_value,
         treatment_value=treatment_value
     )
+
+
+@app.get("/causal-effects")
+def all_causal_effects():
+    return estimate_all_individual_effects()
+
+
+class CombinedTreatmentInput(BaseModel):
+    control_values: dict[str, float]
+    treatment_values: dict[str, float]
+
+
+@app.post("/combined-effect")
+def combined_effect(data: CombinedTreatmentInput):
+
+    try:
+        return estimate_combined_effect(
+            control_values=data.control_values,
+            treatment_values=data.treatment_values
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
 
 @app.get("/discover")
 def causal_discovery():
